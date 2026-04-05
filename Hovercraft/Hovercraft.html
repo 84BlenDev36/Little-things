@@ -1,0 +1,643 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gemini Drifter - Persistent Snail</title>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            background: #020205;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+        }
+
+        canvas {
+            display: block;
+            box-shadow: 0 0 50px rgba(0, 212, 255, 0.1);
+            border: 1px solid #111;
+        }
+
+        #nova-bar-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 5px;
+            background: rgba(255, 255, 255, 0.1);
+            z-index: 20;
+        }
+
+        #nova-bar-fill {
+            width: 0%;
+            height: 100%;
+            background: #00f2ff;
+            transition: width 0.1s;
+        }
+
+        .charged {
+            animation: pulse-glow 1s infinite alternate;
+        }
+
+        @keyframes pulse-glow {
+            from {
+                opacity: 0.7;
+                box-shadow: 0 0 10px #00f2ff;
+            }
+
+            to {
+                opacity: 1;
+                box-shadow: 0 0 25px #00f2ff, 0 0 50px #00f2ff;
+            }
+        }
+
+        .ui-text {
+            position: absolute;
+            font-family: 'Courier New', monospace;
+            pointer-events: none;
+            text-shadow: 0 0 10px rgba(0, 212, 255, 0.5);
+            z-index: 30;
+        }
+
+        #score-container {
+            top: 20px;
+            width: 100%;
+            text-align: center;
+            color: #00d4ff;
+            font-size: 32px;
+            font-weight: bold;
+            letter-spacing: 4px;
+        }
+
+        #speed-readout {
+            bottom: 20px;
+            right: 30px;
+            color: #ff3366;
+            font-size: 24px;
+            text-align: right;
+        }
+
+        #boss-warning {
+            position: absolute;
+            width: 100%;
+            text-align: center;
+            color: #ff3366;
+            font-family: 'Courier New', monospace;
+            font-size: 42px;
+            font-weight: bold;
+            letter-spacing: 6px;
+            display: none;
+            z-index: 50;
+            animation: warning-flash 0.5s infinite alternate;
+        }
+
+        @keyframes warning-flash {
+            from {
+                opacity: 0.2;
+                transform: scale(0.95);
+            }
+
+            to {
+                opacity: 1;
+                transform: scale(1.05);
+            }
+        }
+
+        #game-over-ui {
+            position: absolute;
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            pointer-events: none;
+            z-index: 100;
+        }
+
+        #game-over-ui h1 {
+            color: #ff3366;
+            font-family: monospace;
+            font-size: 48px;
+            text-shadow: 0 0 20px #ff3366;
+            margin: 0;
+        }
+
+        #game-over-ui p {
+            color: #00d4ff;
+            font-family: monospace;
+            letter-spacing: 2px;
+            font-size: 18px;
+            margin-top: 10px;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div id="nova-bar-container">
+        <div id="nova-bar-fill"></div>
+    </div>
+    <div id="score-container" class="ui-text">0</div>
+    <div id="speed-readout" class="ui-text">SPEED: 100%</div>
+    <div id="boss-warning">WARNING: BOSS INBOUND</div>
+
+    <div id="game-over-ui">
+        <h1>GAME OVER</h1>
+        <p id="final-score-text"></p>
+        <p>PRESS 'R' TO RESTART</p>
+    </div>
+
+    <canvas id="c"></canvas>
+
+    <script>
+        const canvas = document.getElementById('c');
+        const ctx = canvas.getContext('2d');
+        const gameOverUI = document.getElementById('game-over-ui');
+        const scoreDisplay = document.getElementById('score-container');
+        const speedDisplay = document.getElementById('speed-readout');
+        const novaFill = document.getElementById('nova-bar-fill');
+        const bossWarningUI = document.getElementById('boss-warning');
+
+        // Audio Setup
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const bgMusic = new Audio('Bg_Hovercraft.mp3'); bgMusic.loop = true;
+        bgMusic.volume = 0.2; // Fallback volume
+
+        const musicVolumeNode = audioCtx.createGain();
+        musicVolumeNode.gain.setValueAtTime(0.2, audioCtx.currentTime);
+
+        const gameOverSound = new Audio('Game_Over_Hovercraft.mp3');
+
+        // Low-Pass Filter for the "DEEP" proximity effect
+        const masterFilter = audioCtx.createBiquadFilter();
+        masterFilter.type = 'lowpass';
+        masterFilter.frequency.setValueAtTime(20000, audioCtx.currentTime);
+        masterFilter.connect(audioCtx.destination);
+
+        // Music Routing with Gain control
+        let musicSource;
+        const isLocalFile = window.location.protocol === 'file:';
+        if (!isLocalFile) {
+            try {
+                musicSource = audioCtx.createMediaElementSource(bgMusic);
+                musicSource.connect(musicVolumeNode);
+                musicVolumeNode.connect(masterFilter);
+            } catch (e) {
+                console.warn("Media routing blocked.");
+            }
+        }
+
+        // Robust Procedural Echo/Reverb Bus (connects to filter)
+        const fxBus = audioCtx.createGain();
+        const fxReverbGain = audioCtx.createGain();
+        fxReverbGain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+
+        // Spacey Multi-tap Delay System
+        [0.12, 0.18, 0.26].forEach(t => {
+            const d = audioCtx.createDelay();
+            const g = audioCtx.createGain();
+            d.delayTime.value = t;
+            g.gain.value = 0.5;
+            fxBus.connect(d);
+            d.connect(g);
+            g.connect(d);
+            g.connect(fxReverbGain);
+        });
+        fxReverbGain.connect(masterFilter); // All reverb also goes through the "Deep" filter
+
+        // One-time setup for Game Over sound routing
+        let gosSource;
+        gameOverSound.volume = 0.8;
+        if (!isLocalFile) {
+            try {
+                gosSource = audioCtx.createMediaElementSource(gameOverSound);
+                gosSource.connect(audioCtx.destination);
+                gosSource.connect(fxBus);
+            } catch (e) { }
+        }
+
+        // Hovercraft Hum (User customized)
+        const humGain = audioCtx.createGain();
+        humGain.gain.setValueAtTime(0, audioCtx.currentTime);
+        let humOsc1 = audioCtx.createOscillator(); // Renamed and moved to accessible scope
+        let humOsc2 = audioCtx.createOscillator();
+        humOsc1.type = humOsc2.type = 'square';
+        humOsc1.frequency.setValueAtTime(140, audioCtx.currentTime);
+        humOsc2.frequency.setValueAtTime(141, audioCtx.currentTime); // Beating effect
+        const humFilter = audioCtx.createBiquadFilter();
+        humFilter.type = 'lowpass';
+        humFilter.frequency.setValueAtTime(200, audioCtx.currentTime);
+        humOsc1.connect(humFilter);
+        humOsc2.connect(humFilter);
+        humFilter.connect(humGain);
+        humGain.connect(masterFilter);
+        humGain.connect(fxBus); // Added to FX bus for deep spatial effect
+        humOsc1.start(); humOsc2.start();
+
+        function playNovaChargeSound() {
+            const duration = 2.0;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(60, audioCtx.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(1500, audioCtx.currentTime + duration);
+            gain.gain.setValueAtTime(0, audioCtx.currentTime);
+            gain.gain.linearRampToValueAtTime(0.05, audioCtx.currentTime + 0.1);
+            gain.gain.linearRampToValueAtTime(0.1, audioCtx.currentTime + duration);
+
+            osc.connect(gain);
+            gain.connect(masterFilter); // Connect to deep filter
+            gain.connect(fxBus); // Route to echo/reverb bus
+            osc.start(); osc.stop(audioCtx.currentTime + duration);
+        }
+
+        function playNovaBlastSound() {
+            const duration = 2.0;
+            const bufferSize = audioCtx.sampleRate * duration;
+            const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+            const data = buffer.getChannelData(0);
+            for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+            const noise = audioCtx.createBufferSource(); noise.buffer = buffer;
+            const filter = audioCtx.createBiquadFilter(); filter.type = 'lowpass';
+            filter.frequency.setValueAtTime(2000, audioCtx.currentTime);
+            filter.frequency.exponentialRampToValueAtTime(20, audioCtx.currentTime + duration);
+            const gain = audioCtx.createGain();
+            gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + duration);
+
+            noise.connect(filter);
+            filter.connect(gain);
+            gain.connect(masterFilter); // Deep filter
+            gain.connect(fxBus); // Route to echo/reverb
+            noise.start(); noise.stop(audioCtx.currentTime + duration);
+
+            const osc = audioCtx.createOscillator();
+            const oscGain = audioCtx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(150, audioCtx.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(40, audioCtx.currentTime + 0.5);
+            oscGain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+            oscGain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.5);
+
+            osc.connect(oscGain);
+            oscGain.connect(masterFilter);
+            oscGain.connect(fxBus);
+            osc.start(); osc.stop(audioCtx.currentTime + 0.5);
+        }
+
+        let keys = {};
+        let enemies = [];
+        let orbs = [];
+        let camera = { zoom: 0.65, targetZoom: 0.65 };
+
+        let gameStarted = false, gameOver = false, points = 0, collectedOrbs = 0, blindTimer = 0;
+        let mothershipWarned = false, stalkerWarned = false, snailWarned = false, snailActive = false;
+        let novaCharging = false, novaChargeTimer = 0;
+
+        const MAX_ORBS_REQ = 20;
+        const WORLD_ORB_COUNT = 15;
+        const WORLD_W = 3200, WORLD_H = 1800;
+
+        const MOTHERSHIP_THRESHOLD = 2000;
+        const STALKER_THRESHOLD = 3000;
+        const SNAIL_THRESHOLD = 4000;
+
+        const SNAIL_SPEED_PCT = 0.65; // Fixed 65% of player speed
+
+        class Craft {
+            constructor() { this.reset(); this.p = []; }
+            reset() { this.x = WORLD_W / 2; this.y = WORLD_H / 2; this.vX = 0; this.vY = 0; this.a = -Math.PI / 2; this.radius = 12; this.maxSpeed = 8; }
+            update(ts) {
+                if (gameOver || novaCharging) return;
+                if (keys['w'] || keys['arrowup']) {
+                    this.vX += Math.cos(this.a) * 0.4 * ts; this.vY += Math.sin(this.a) * 0.4 * ts;
+                    this.thrust();
+                    if (!gameStarted) { gameStarted = true; bgMusic.currentTime = 0; bgMusic.play(); }
+                }
+                if (keys['a'] || keys['arrowleft']) { this.a -= 0.1 * ts; }
+                if (keys['d'] || keys['arrowright']) { this.a += 0.1 * ts; }
+                if (keys['s'] || keys['arrowdown']) { this.vX *= (1 - 0.1 * ts); this.vY *= (1 - 0.1 * ts); }
+                let currSpeed = Math.sqrt(this.vX ** 2 + this.vY ** 2);
+                if (currSpeed > this.maxSpeed) { this.vX = (this.vX / currSpeed) * this.maxSpeed; this.vY = (this.vY / currSpeed) * this.maxSpeed; }
+                this.x += this.vX * ts; this.y += this.vY * ts;
+                const friction = 1 - (0.03 * ts);
+                this.vX *= friction; this.vY *= friction;
+                if (this.x < 0) this.x = 0; if (this.x > WORLD_W) this.x = WORLD_W;
+                if (this.y < 0) this.y = 0; if (this.y > WORLD_H) this.y = WORLD_H;
+            }
+            thrust() { for (let i = 0; i < 2; i++) { this.p.push({ x: this.x, y: this.y, vX: (Math.random() - 0.5) * 2 - Math.cos(this.a) * 3, vY: (Math.random() - 0.5) * 2 - Math.sin(this.a) * 3, l: 1 }); } }
+            draw(ts) {
+                this.p.forEach((p, i) => {
+                    if (!novaCharging) { p.x += p.vX * ts; p.y += p.vY * ts; p.l -= 0.03 * ts; }
+                    ctx.fillStyle = `rgba(0, 212, 255, ${p.l})`; ctx.fillRect(p.x, p.y, 2, 2);
+                    if (p.l <= 0) this.p.splice(i, 1);
+                });
+                ctx.save();
+                let drawX = this.x; let drawY = this.y;
+                if (novaCharging) {
+                    let progress = 1 - (novaChargeTimer / 120);
+                    let intensity = Math.pow(progress, 2) * 25;
+                    drawX += (Math.random() - 0.5) * intensity;
+                    drawY += (Math.random() - 0.5) * intensity;
+                }
+                ctx.translate(drawX, drawY); ctx.rotate(this.a);
+                ctx.strokeStyle = '#00d4ff'; ctx.lineWidth = 2; ctx.shadowBlur = 15; ctx.shadowColor = '#00d4ff';
+                ctx.beginPath(); ctx.moveTo(20, 0); ctx.lineTo(-10, -12); ctx.lineTo(-5, 0); ctx.lineTo(-10, 12); ctx.closePath(); ctx.stroke(); ctx.restore();
+            }
+        }
+
+        class Orb {
+            constructor(isCosmetic = false) { this.isCosmetic = isCosmetic; this.spawn(); }
+            spawn() { this.x = Math.random() * WORLD_W; this.y = Math.random() * WORLD_H; this.vX = 0; this.vY = 0; this.collected = false; this.isBursting = false; this.opacity = 1; }
+            burst(angle) { this.isBursting = true; this.x = ship.x; this.y = ship.y; const speed = 15 + Math.random() * 10; this.vX = Math.cos(angle) * speed; this.vY = Math.sin(angle) * speed; }
+            update(ts) {
+                if (novaCharging) return;
+                if (this.isBursting) { this.x += this.vX * ts; this.y += this.vY * ts; this.opacity -= 0.01 * ts; if (this.opacity <= 0) this.collected = true; return; }
+                const dx = ship.x - this.x, dy = ship.y - this.y, dist = Math.sqrt(dx * dx + dy * dy);
+                if (dist < 300) { this.vX += (dx / dist) * 1.0 * ts; this.vY += (dy / dist) * 1.0 * ts; }
+                this.x += this.vX * ts; this.y += this.vY * ts; this.vX *= (1 - 0.1 * ts); this.vY *= (1 - 0.1 * ts);
+                if (dist < 20 && !this.isCosmetic) { this.collected = true; if (collectedOrbs < MAX_ORBS_REQ) collectedOrbs++; }
+            }
+            draw() { ctx.fillStyle = `rgba(0, 242, 255, ${this.opacity})`; ctx.beginPath(); ctx.arc(this.x, this.y, 4, 0, Math.PI * 2); ctx.fill(); }
+        }
+
+        class Enemy {
+            constructor(typeOverride, startX, startY, angleOverride) {
+                const pad = 200;
+                if (startX !== undefined) { this.x = startX; this.y = startY; }
+                else {
+                    const side = Math.floor(Math.random() * 4);
+                    if (side === 0) { this.x = Math.random() * WORLD_W; this.y = -pad; }
+                    else if (side === 1) { this.x = WORLD_W + pad; this.y = Math.random() * WORLD_H; }
+                    else if (side === 2) { this.x = Math.random() * WORLD_W; this.y = WORLD_H + pad; }
+                    else { this.x = -pad; this.y = Math.random() * WORLD_H; }
+                }
+                let type = typeOverride || 'normal';
+                if (type === 'normal') {
+                    const r = Math.random();
+                    if (points > SNAIL_THRESHOLD && !snailActive) { type = 'snail'; snailActive = true; }
+                    else if (snailActive) {
+                        if (r < 0.2) type = 'mothership';
+                        else if (r < 0.4) type = 'stalker_hub';
+                        else if (r < 0.7) type = 'yellow';
+                        else type = 'lavender_scout';
+                    }
+                    else if (points > STALKER_THRESHOLD && r < 0.05) type = 'stalker_hub';
+                    else if (points > MOTHERSHIP_THRESHOLD && r < 0.15) type = 'mothership';
+                    else if (r < 0.25) type = 'green'; else if (r < 0.75) type = 'red'; else type = 'yellow';
+                }
+                this.type = type; this.spawnTimer = 0; this.opacity = 0; this.active = true; this.isDying = false;
+                switch (type) {
+                    case 'green': this.color = '51, 255, 102'; this.radius = 6; this.speed = 5.5; break;
+                    case 'red': this.color = '255, 51, 102'; this.radius = 10; this.speed = 2.5; break;
+                    case 'orange': this.color = '255, 140, 0'; this.radius = 8; this.speed = 4.5; break;
+                    case 'lavender_scout': this.color = '230, 190, 255'; this.radius = 7; this.speed = 6.0; break;
+                    case 'yellow': this.radius = 24; this.color = '255, 255, 51'; this.speed = 0.9; break;
+                    case 'mothership': this.radius = 50; this.color = '255, 0, 0'; this.speed = 0.6; break;
+                    case 'stalker_hub': this.radius = 35; this.color = '0, 100, 255'; this.speed = 1.2; break;
+                    case 'snail': this.radius = 12; this.color = '255, 255, 255'; this.speed = ship.maxSpeed * SNAIL_SPEED_PCT; break;
+                }
+                const targetAngle = angleOverride !== undefined ? angleOverride : Math.atan2(ship.y - this.y, ship.x - this.x);
+                this.vX = Math.cos(targetAngle) * this.speed; this.vY = Math.sin(targetAngle) * this.speed;
+            }
+            die() { if (this.type !== 'snail') this.isDying = true; }
+            update(ts) {
+                if (gameOver || novaCharging) return;
+                if (this.isDying) { this.opacity -= 0.05 * ts; this.radius *= 0.95; if (this.opacity <= 0) this.active = false; return; }
+                if (this.type === 'snail') {
+                    let angle = Math.atan2(ship.y - this.y, ship.x - this.x);
+                    this.vX = Math.cos(angle) * (ship.maxSpeed * SNAIL_SPEED_PCT);
+                    this.vY = Math.sin(angle) * (ship.maxSpeed * SNAIL_SPEED_PCT);
+                }
+                this.x += this.vX * ts; this.y += this.vY * ts;
+                if (this.opacity < 1) this.opacity += 0.02 * ts;
+                this.spawnTimer += 16.6 * ts;
+                if (this.type === 'mothership' && this.spawnTimer > 3000) { for (let i = 0; i < 6; i++) enemies.push(new Enemy('orange', this.x, this.y, (Math.PI * 2 / 6) * i)); this.spawnTimer = 0; }
+                if (this.type === 'stalker_hub' && this.spawnTimer > 3500) {
+                    const centerAngle = Math.atan2(ship.y - this.y, ship.x - this.x);
+                    const spread = Math.PI / 6;
+                    for (let i = 0; i < 3; i++) {
+                        const offset = (spread / 2) * i - (spread / 2);
+                        enemies.push(new Enemy('lavender_scout', this.x, this.y, centerAngle + offset));
+                    }
+                    this.spawnTimer = 0;
+                }
+                if (this.type !== 'snail' && (this.x < -1000 || this.x > WORLD_W + 1000 || this.y < -1000 || this.y > WORLD_H + 1000)) this.active = false;
+                const dist = Math.sqrt((this.x - ship.x) ** 2 + (this.y - ship.y) ** 2);
+                if (dist < this.radius + ship.radius) {
+                    if (this.type === 'lavender_scout') { this.active = false; blindTimer = 7 * 60; }
+                    else if (!this.isDying) triggerGameOver();
+                }
+            }
+            draw() {
+                ctx.save(); ctx.translate(this.x, this.y); ctx.rotate(Math.atan2(this.vY, this.vX));
+                ctx.strokeStyle = `rgba(${this.color}, ${this.opacity})`;
+                ctx.lineWidth = (this.type.includes('hub') || this.type === 'mothership') ? 5 : 2;
+                ctx.shadowBlur = 15 * this.opacity; ctx.shadowColor = `rgba(${this.color}, ${this.opacity})`;
+                ctx.beginPath();
+                if (this.type === 'snail') {
+                    ctx.moveTo(20, 0); ctx.lineTo(-10, -12); ctx.lineTo(-5, 0); ctx.lineTo(-10, 12);
+                } else {
+                    const s = this.radius; ctx.moveTo(s * 1.5, 0); ctx.lineTo(-s, -s); ctx.lineTo(-s, s);
+                }
+                ctx.closePath(); ctx.stroke(); ctx.restore();
+            }
+        }
+
+        const ship = new Craft();
+        for (let i = 0; i < WORLD_ORB_COUNT; i++) orbs.push(new Orb());
+
+        function triggerGameOver() {
+            gameOver = true;
+            gameOverUI.style.display = 'flex';
+            document.getElementById('final-score-text').innerText = `FINAL SCORE: ${Math.floor(points)}`;
+            bgMusic.pause();
+            gameOverSound.play();
+        }
+        function showBossWarning(text) { bossWarningUI.innerText = text; bossWarningUI.style.display = 'block'; setTimeout(() => { bossWarningUI.style.display = 'none'; }, 3000); }
+        function restartGame() {
+            gameOver = false; gameStarted = false; enemies = []; collectedOrbs = 0; points = 0; blindTimer = 0;
+            mothershipWarned = false; stalkerWarned = false; snailWarned = false; snailActive = false;
+            novaCharging = false; novaChargeTimer = 0;
+            camera.zoom = 0.65; camera.targetZoom = 0.65; ship.reset();
+            orbs = []; for (let i = 0; i < WORLD_ORB_COUNT; i++) orbs.push(new Orb());
+            novaFill.classList.remove('charged'); gameOverUI.style.display = 'none';
+            bgMusic.pause(); bgMusic.currentTime = 0;
+        }
+
+        function triggerNova() {
+            if (collectedOrbs < MAX_ORBS_REQ || novaCharging) return;
+            novaCharging = true;
+            novaChargeTimer = 120;
+            playNovaChargeSound();
+        }
+
+        function releaseNova() {
+            const KILL_RADIUS = 500;
+            enemies.forEach(en => {
+                const d = Math.sqrt((en.x - ship.x) ** 2 + (en.y - ship.y) ** 2);
+                if (d < KILL_RADIUS) en.die();
+            });
+            for (let i = 0; i < 100; i++) { const orb = new Orb(true); orb.burst((Math.PI * 2 / 100) * i); orbs.push(orb); }
+            collectedOrbs = 0; novaFill.classList.remove('charged');
+            novaCharging = false;
+            playNovaBlastSound();
+            ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+        }
+
+        function drawSnailTracker(snail) {
+            const scaleBase = canvas.width / WORLD_W;
+            const zoom = camera.zoom * (WORLD_W / 1600);
+            const finalScale = scaleBase * zoom;
+            const screenShipX = canvas.width / 2;
+            const screenShipY = canvas.height / 2;
+            const dx = (snail.x - ship.x) * finalScale;
+            const dy = (snail.y - ship.y) * finalScale;
+            const limitX = canvas.width / 2 - 40;
+            const limitY = canvas.height / 2 - 40;
+
+            if (Math.abs(dx) > limitX || Math.abs(dy) > limitY) {
+                const angle = Math.atan2(dy, dx);
+                const x = screenShipX + Math.cos(angle) * limitX;
+                const y = screenShipY + Math.sin(angle) * limitY;
+                ctx.save();
+                ctx.translate(x, y); ctx.rotate(angle);
+                ctx.strokeStyle = 'white'; ctx.lineWidth = 3; ctx.shadowBlur = 10; ctx.shadowColor = 'white';
+                ctx.beginPath(); ctx.moveTo(15, 0); ctx.lineTo(-10, -10); ctx.lineTo(-5, 0); ctx.lineTo(-10, 10); ctx.closePath(); ctx.stroke(); ctx.restore();
+            }
+        }
+
+        function init() {
+            const winW = window.innerWidth, winH = window.innerHeight, ratio = 16 / 9;
+            if (winW / winH > ratio) { canvas.height = winH; canvas.width = winH * ratio; } else { canvas.width = winW; canvas.height = winW / ratio; }
+        }
+
+        let spawnTimer = 0;
+        function loop() {
+            let ts = 1.0; let minDistance = Infinity;
+            let activeSnail = null;
+
+            if (gameStarted && !gameOver && enemies.length > 0 && !novaCharging) {
+                enemies.forEach(en => {
+                    if (en.type === 'snail') activeSnail = en;
+                    if (!en.isDying && en.type !== 'lavender_scout') {
+                        const d = Math.sqrt((en.x - ship.x) ** 2 + (en.y - ship.y) ** 2); if (d < minDistance) minDistance = d;
+                    }
+                });
+                if (minDistance < 350) ts = 0.02 + (0.98 * (minDistance / 350));
+            } else if (novaCharging) {
+                ts = 0; novaChargeTimer--;
+                if (novaChargeTimer <= 0) releaseNova();
+                enemies.forEach(en => { if (en.type === 'snail') activeSnail = en; });
+            }
+
+            const RANGE = 650;
+            const IDLE = 0.65;
+            const MAX = 2.0;
+            if (minDistance < RANGE) {
+                let p = minDistance / RANGE;
+                let curve = Math.pow(1 - p, 2);
+                camera.targetZoom = IDLE + (MAX - IDLE) * curve;
+            } else {
+                camera.targetZoom = IDLE;
+            }
+            camera.zoom += (camera.targetZoom - camera.zoom) * 0.1 * (novaCharging ? 0.05 : ts);
+
+            if (gameOver) ts = 0;
+            if (blindTimer > 0 && !novaCharging) blindTimer -= ts;
+            novaFill.style.width = (collectedOrbs / MAX_ORBS_REQ * 100) + "%";
+            if (collectedOrbs >= MAX_ORBS_REQ) novaFill.classList.add('charged');
+
+            // Dynamic Sound Effects based on Proximity (ts)
+            if (gameStarted && !gameOver && !novaCharging) {
+                bgMusic.playbackRate = 0.4 + (ts * 0.6);
+
+                // Deep Frequency Loss (Low-Pass Filter)
+                const cutoff = 150 + (ts * ts * 19850); // Using squared ts for a more dramatic sweep
+                masterFilter.frequency.setTargetAtTime(cutoff, audioCtx.currentTime, 0.1);
+
+                // Reverb/Echo increases with proximity
+                fxReverbGain.gain.setTargetAtTime(0.1 + (1 - ts) * 0.9, audioCtx.currentTime, 0.1);
+
+                // Hovercraft Hum Gain based on throttle keys
+                const isThrottling = (keys['w'] || keys['arrowup']);
+                humGain.gain.setTargetAtTime(isThrottling ? 0.35 : 0, audioCtx.currentTime, 0.15);
+
+                // Slow down the hum based on proximity (ts)
+                const humFreqMod = 0.4 + (ts * 0.6);
+                humOsc1.frequency.setTargetAtTime(140 * humFreqMod, audioCtx.currentTime, 0.1);
+                humOsc2.frequency.setTargetAtTime(141 * humFreqMod, audioCtx.currentTime, 0.1);
+            } else {
+                bgMusic.playbackRate = 1.0;
+                masterFilter.frequency.setTargetAtTime(20000, audioCtx.currentTime, 0.2);
+                fxReverbGain.gain.setTargetAtTime(0.1, audioCtx.currentTime, 0.1);
+                humGain.gain.setTargetAtTime(0, audioCtx.currentTime, 0.1);
+            }
+
+            ctx.fillStyle = '#050508'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.save();
+            const scaleBase = canvas.width / WORLD_W;
+            ctx.translate(canvas.width / 2, canvas.height / 2);
+            ctx.scale(scaleBase * (WORLD_W / 1600) * camera.zoom, scaleBase * (WORLD_W / 1600) * camera.zoom);
+            ctx.translate(-ship.x, -ship.y);
+            ctx.strokeStyle = '#111122'; ctx.lineWidth = 1;
+            for (let i = 0; i <= WORLD_W; i += 200) { ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, WORLD_H); ctx.stroke(); }
+            for (let j = 0; j <= WORLD_H; j += 200) { ctx.beginPath(); ctx.moveTo(0, j); ctx.lineTo(WORLD_W, j); ctx.stroke(); }
+            ctx.strokeStyle = '#00d4ff'; ctx.lineWidth = 4; ctx.strokeRect(0, 0, WORLD_W, WORLD_H);
+
+            if (gameStarted && !gameOver && !novaCharging) {
+                points += ts; scoreDisplay.innerText = Math.floor(points); speedDisplay.innerText = `SPEED: ${(ts * 100).toFixed(0)}%`;
+                if (Math.floor(points) === MOTHERSHIP_THRESHOLD && !mothershipWarned) { showBossWarning("WARNING: MOTHERSHIP INBOUND"); mothershipWarned = true; }
+                if (Math.floor(points) === STALKER_THRESHOLD && !stalkerWarned) { showBossWarning("WARNING: STALKER HUB DETECTED"); stalkerWarned = true; }
+                if (Math.floor(points) === SNAIL_THRESHOLD && !snailWarned) {
+                    showBossWarning("WARNING: THE PHANTOM SNAIL AWAKENS"); snailWarned = true;
+                    enemies.forEach(en => { if (['red', 'green'].includes(en.type)) en.die(); });
+                }
+                spawnTimer += 16.6 * ts;
+                const currentDelay = 800 * Math.pow(0.97, Math.floor(points / 100));
+                if (spawnTimer > Math.max(250, currentDelay)) {
+                    if (!snailActive) { enemies.push(new Enemy()); spawnTimer = 0; }
+                    else { if (!enemies.some(e => e.type === 'snail')) { enemies.push(new Enemy('snail')); } enemies.push(new Enemy()); spawnTimer = 0; }
+                }
+            }
+            for (let i = orbs.length - 1; i >= 0; i--) {
+                const orb = orbs[i]; orb.update(ts); orb.draw();
+                if (orb.collected) { if (orb.isCosmetic || orb.isBursting) orbs.splice(i, 1); else orb.spawn(); }
+            }
+            if (orbs.filter(o => !o.isCosmetic).length < WORLD_ORB_COUNT) orbs.push(new Orb());
+            enemies.forEach((en, i) => { en.update(ts); en.draw(); if (!en.active) enemies.splice(i, 1); });
+            ship.update(ts); ship.draw(ts); ctx.restore();
+
+            if (blindTimer > 0) {
+                const screenShipX = canvas.width / 2, screenShipY = canvas.height / 2;
+                const grad = ctx.createRadialGradient(screenShipX, screenShipY, 100, screenShipX, screenShipY, 300);
+                grad.addColorStop(0, 'rgba(0,0,0,0)'); grad.addColorStop(1, 'rgba(0,0,0,0.95)');
+                ctx.fillStyle = grad; ctx.fillRect(0, 0, canvas.width, canvas.height);
+            }
+            if (activeSnail && !gameOver) drawSnailTracker(activeSnail);
+            requestAnimationFrame(loop);
+        }
+
+        const novaKeys = ['e', 'f', 'r', ' '];
+        ['mousedown', 'touchstart', 'keydown'].forEach(evt => {
+            window.addEventListener(evt, () => { if (audioCtx.state === 'suspended') audioCtx.resume(); }, { once: false });
+        });
+        window.addEventListener('keydown', e => {
+            const k = e.key.toLowerCase();
+            if (k === 'r' && gameOver) restartGame();
+            if (novaKeys.includes(k) && !gameOver && !novaCharging) triggerNova();
+            keys[k] = true;
+            if (e.code.startsWith('Arrow')) keys[e.code.toLowerCase()] = true;
+        });
+        window.addEventListener('keyup', e => {
+            keys[e.key.toLowerCase()] = false;
+            if (e.code.startsWith('Arrow')) keys[e.code.toLowerCase()] = false;
+        });
+        window.onresize = init; init(); requestAnimationFrame(loop);
+    </script>
+</body>
+
+</html>

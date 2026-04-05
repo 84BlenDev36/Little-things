@@ -1,0 +1,369 @@
+:root {
+    --bg-color: #050505;
+    --accent-color: #facc15;
+    --card-bg: rgba(26, 26, 26, 0.8);
+    --text-color: #f8fafc;
+    --text-muted: #94a3b8;
+    --transition-speed: 0.6s;
+    --cubic-bezier: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    font-family: 'Outfit', sans-serif;
+    cursor: none !important;
+    -webkit-user-select: none !important;
+    -moz-user-select: none !important;
+    -ms-user-select: none !important;
+    user-select: none !important;
+    /* Non-selectable text */
+}
+
+img {
+    -webkit-user-drag: none;
+    -khtml-user-drag: none;
+    -moz-user-drag: none;
+    -o-user-drag: none;
+    /* Non-selectable image */
+    -webkit-user-select: none;
+    -moz-user-select: none;
+    -ms-user-select: none;
+    user-select: none;
+    pointer-events: none;
+}
+
+.custom-cursor {
+    width: 20px;
+    height: 20px;
+    border: 2px solid var(--accent-color);
+    border-radius: 50%;
+    position: fixed;
+    pointer-events: none;
+    z-index: 9999;
+    transform: translate(-50%, -50%);
+    transition: width 0.3s ease, height 0.3s ease, background 0.3s ease, border-color 0.3s ease;
+    mix-blend-mode: difference;
+}
+
+body:active .custom-cursor {
+    width: 15px;
+    height: 15px;
+    background: var(--accent-color);
+}
+
+body {
+    background-color: var(--bg-color);
+    color: var(--text-color);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    padding: 1rem;
+    position: relative;
+}
+
+/* Lava Lamp Background Effect */
+.lava-lamp {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    z-index: -1;
+    overflow: hidden;
+    background: radial-gradient(circle at center, #111 0%, #000 100%);
+    filter: url(#goo);
+}
+
+.blob {
+    position: absolute;
+    width: 500px;
+    height: 500px;
+    background: radial-gradient(circle, var(--blob-color, rgba(250, 204, 21, 0.15)), transparent 70%);
+    border-radius: 50%;
+    transform: translate(var(--tx, 0), var(--ty, 0));
+    will-change: transform;
+    opacity: var(--blob-opacity, 1);
+    filter: brightness(var(--blob-glow, 1));
+    transition: background 0.8s ease, filter 0.3s ease;
+}
+
+.blob:nth-child(2) {
+    width: 600px;
+    height: 600px;
+    top: 20%;
+    right: 10%;
+}
+
+.blob:nth-child(3) {
+    width: 450px;
+    height: 450px;
+    top: 40%;
+    left: 30%;
+}
+
+.blob:nth-child(4) {
+    width: 350px;
+    height: 350px;
+    top: 10%;
+    left: 50%;
+}
+
+.blob:nth-child(5) {
+    width: 550px;
+    height: 550px;
+    bottom: -10%;
+    right: 20%;
+}
+
+/* Navigation */
+.navbar {
+    position: absolute;
+    top: 40px;
+    width: 100%;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    /* Better alignment */
+    gap: 3rem;
+    z-index: 1000;
+}
+
+.nav-item {
+    font-size: 0.85rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.15em;
+    color: var(--text-muted);
+    text-decoration: none;
+    transition: color 0.3s ease;
+    padding: 15px 0;
+    /* Consistent padding */
+    display: inline-block;
+}
+
+.nav-item:hover,
+.nav-item.active {
+    color: var(--accent-color);
+}
+
+.dropdown {
+    position: relative;
+    display: inline-block;
+    padding: 15px 0;
+    /* Match nav-item padding */
+}
+
+/* Connect the gap so dropdown doesn't close when moving cursor down */
+.dropdown::after {
+    content: '';
+    position: absolute;
+    top: 100%;
+    left: 0;
+    width: 100%;
+    height: 20px;
+}
+
+.dropdown-content {
+    display: none;
+    position: absolute;
+    top: 100%;
+    left: 50%;
+    transform: translateX(-50%);
+    background: var(--card-bg);
+    backdrop-filter: blur(25px);
+    border: 1px solid rgba(255, 255, 255, 0.05);
+    min-width: 200px;
+    border-radius: 12px;
+    padding: 10px;
+    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+    z-index: 1001;
+    margin-top: 10px;
+    cursor: default;
+}
+
+.dropdown:hover .dropdown-content {
+    display: block;
+    animation: fadeIn 0.3s ease;
+}
+
+.dropdown-content a {
+    display: block;
+    color: var(--text-muted);
+    padding: 12px;
+    text-decoration: none;
+    font-size: 0.8rem;
+    border-radius: 6px;
+    transition: background 0.3s ease, color 0.3s ease;
+    pointer-events: auto !important;
+    /* Re-enable for links */
+    cursor: none !important;
+    /* But still hide cursor */
+}
+
+.dropdown-content a:hover {
+    background: rgba(250, 204, 21, 0.05);
+    color: var(--accent-color);
+}
+
+.new-tag {
+    color: var(--accent-color);
+    margin-left: 5px;
+    font-weight: 900;
+}
+
+@keyframes fadeIn {
+    from {
+        opacity: 0;
+        transform: translateX(-50%) translateY(10px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateX(-50%) translateY(0);
+    }
+}
+
+.header {
+    text-align: center;
+    margin-top: 8rem;
+    margin-bottom: 2rem;
+    position: relative;
+    z-index: 10;
+}
+
+.header h1 {
+    font-size: 3.5rem;
+    font-weight: 800;
+    letter-spacing: -0.05em;
+    color: var(--text-color);
+    text-transform: uppercase;
+    text-shadow: 0 0 30px rgba(250, 204, 21, 0.2);
+}
+
+.header h1 span {
+    color: var(--accent-color);
+}
+
+.cabinet-container {
+    position: relative;
+    width: 400px;
+    height: 400px;
+    display: flex;
+    justify-content: center;
+    align-items: flex-end;
+    padding-bottom: 20px;
+    z-index: 10;
+}
+
+.folder {
+    position: absolute;
+    width: 320px;
+    height: 320px;
+    background: var(--card-bg);
+    backdrop-filter: blur(15px);
+    border-radius: 12px;
+    box-shadow: 0 -4px 30px rgba(0, 0, 0, 0.5);
+    transition: transform var(--transition-speed) var(--cubic-bezier), border-color 0.3s ease, box-shadow 0.3s ease;
+    border: 1px solid rgba(255, 255, 255, 0.05);
+    display: flex;
+    flex-direction: column;
+    transform: translateY(300px);
+    will-change: transform, box-shadow;
+    pointer-events: auto;
+    backface-visibility: hidden;
+    -webkit-font-smoothing: subpixel-antialiased;
+    /* Enable hover */
+}
+
+.folder-tab {
+    height: 32px;
+    width: 90px;
+    background: inherit;
+    position: absolute;
+    top: -31px;
+    left: 20px;
+    border-radius: 10px 10px 0 0;
+    border: 1px solid rgba(255, 255, 255, 0.05);
+    border-bottom: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.7rem;
+    font-weight: 900;
+    color: var(--accent-color);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+}
+
+.folder-label {
+    height: 60px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    font-size: 1.1rem;
+    color: var(--text-color);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+    flex-shrink: 0;
+    background: rgba(255, 255, 255, 0.03);
+    border-radius: 12px 12px 0 0;
+}
+
+.folder-content {
+    flex: 1;
+    padding: 15px;
+    opacity: 0;
+    transition: opacity 0.5s ease;
+    overflow: hidden;
+}
+
+.folder-content img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: 6px;
+    transform: scale(0.95);
+    transition: transform 0.5s var(--cubic-bezier);
+    pointer-events: none !important;
+    /* Still non-draggable */
+}
+
+.folder:hover {
+    transform: translateY(20px) !important;
+    box-shadow: 0 10px 50px rgba(0, 0, 0, 0.8), 0 0 30px rgba(250, 204, 21, 0.15);
+    border-color: rgba(250, 204, 21, 0.4);
+}
+
+.folder:hover .folder-content {
+    opacity: 1;
+}
+
+.folder:hover .folder-content img {
+    transform: scale(1);
+}
+
+.shelf {
+    position: absolute;
+    bottom: 0;
+    width: 100%;
+    height: 100px;
+    background: linear-gradient(to top, rgba(255, 255, 255, 0.02), transparent);
+    backdrop-filter: blur(4px);
+    z-index: 5;
+    border-top: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+@media (max-width: 500px) {
+    .cabinet-container {
+        transform: scale(0.8);
+    }
+
+    .header h1 {
+        font-size: 2.5rem;
+    }
+}

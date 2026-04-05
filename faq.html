@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FAQ | Little Things</title>
+    <link rel="icon" type="image/x-icon" href="Favicon.jpg">
+    <link rel="stylesheet" href="style.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;700;800;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            overflow: auto;
+            padding-bottom: 5rem;
+        }
+
+        .faq-container {
+            max-width: 700px;
+            width: 100%;
+            margin: 12rem auto 2rem auto;
+            text-align: left;
+            position: relative;
+            z-index: 10;
+            padding: 0 20px;
+        }
+
+        .faq-item {
+            background: var(--card-bg);
+            backdrop-filter: blur(25px);
+            border-radius: 12px;
+            padding: 25px;
+            margin-bottom: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .faq-item h3 {
+            color: var(--accent-color);
+            font-size: 1.1rem;
+            margin-bottom: 15px;
+            font-weight: 800;
+        }
+
+        .faq-item p {
+            color: var(--text-muted);
+            line-height: 1.6;
+            font-size: 0.95rem;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="custom-cursor"></div>
+
+    <nav class="navbar">
+        <a href="index.html" class="nav-item">Home</a>
+        <a href="about.html" class="nav-item">About</a>
+        <a href="faq.html" class="nav-item active">FAQ</a>
+        <div class="dropdown">
+            <a href="#" class="nav-item">What's New</a>
+            <div class="dropdown-content">
+                <a href="Hovercraft/Hovercraft.html">Hovercraft <span class="new-tag">★</span></a>
+                <a href="#" style="opacity: 0.5;">More coming soon...</a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="lava-lamp">
+        <div class="blob"></div>
+        <div class="blob"></div>
+    </div>
+
+    <!-- Gooey Filter -->
+    <svg style="display: none;">
+        <defs>
+            <filter id="goo">
+                <feGaussianBlur in="SourceGraphic" stdDeviation="30" result="blur" />
+                <feColorMatrix in="blur" mode="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 25 -12"
+                    result="goo" />
+            </filter>
+        </defs>
+    </svg>
+
+    <div class="faq-container">
+        <h1
+            style="margin-bottom: 40px; font-weight: 900; letter-spacing: -0.05em; color: var(--text-color); text-align: center;">
+            FAQ</h1>
+        <div class="faq-item">
+            <h3>What is "Little Things"?</h3>
+            <p>Little Things is a minimalist hub for high-quality arcade games and experimental web projects, designed
+                with a focus on immersive aesthetics and simple fun.</p>
+        </div>
+        <div class="faq-item">
+            <h3>Is Hovercraft free to play?</h3>
+            <p>Yes, all games available on Little Things are currently free to play directly from your browser. No
+                downloads or installations needed.</p>
+        </div>
+        <div class="faq-item">
+            <h3>How are these games built?</h3>
+            <p>Mostly using pure HTML5, CSS3, and JavaScript, leveraging the power of WebGL and Web Audio API for a
+                premium feel.</p>
+        </div>
+    </div>
+
+    <footer class="footer" style="padding-bottom: 40px; text-align: center;">
+        <p style="color: var(--text-muted); font-size: 0.8rem; opacity: 0.5;">© 2026 Little Things. All rights reserved.
+        </p>
+    </footer>
+
+    <script>
+        const blobs = document.querySelectorAll('.blob');
+        const cursor = document.querySelector('.custom-cursor');
+        let mouseX = 0, mouseY = 0, currentX = 0, currentY = 0;
+        let lastTimestamp = performance.now();
+        let accumulatedTime = 0;
+
+        const flipSound = new Audio('Audio/Flip.mp3');
+        const clickSound = new Audio('Audio/Click.mp3');
+        flipSound.volume = 0.4;
+        clickSound.volume = 0.5;
+
+        window.addEventListener('contextmenu', (e) => e.preventDefault());
+
+        // Audio for FAQ items
+        document.querySelectorAll('.faq-item').forEach(item => {
+            item.addEventListener('mouseenter', () => {
+                flipSound.currentTime = 0;
+                flipSound.play().catch(() => { });
+            });
+        });
+
+        window.addEventListener('mousemove', (e) => { mouseX = e.clientX; mouseY = e.clientY; });
+        window.addEventListener('mousedown', () => {
+            clickSound.currentTime = 0;
+            clickSound.play().catch(() => { });
+        });
+
+        function animate(now) {
+            const dt = now - lastTimestamp;
+            lastTimestamp = now;
+            currentX += (mouseX - currentX) * 0.15;
+            currentY += (mouseY - currentY) * 0.15;
+            cursor.style.left = `${currentX}px`;
+            cursor.style.top = `${currentY}px`;
+            accumulatedTime += dt * 0.0005;
+            blobs.forEach((blob, index) => {
+                const shift = index * 1.5;
+                const time = accumulatedTime * (1 + index * 0.2);
+                const floatX = Math.sin(time + shift) * 100;
+                const floatY = Math.cos(time * 0.8 + shift) * 100;
+                const mouseOffX = (mouseX - window.innerWidth / 2) * 0.1;
+                const mouseOffY = (mouseY - window.innerHeight / 2) * 0.1;
+                blob.style.setProperty('--tx', `${mouseOffX + floatX}px`);
+                blob.style.setProperty('--ty', `${mouseOffY + floatY}px`);
+            });
+            requestAnimationFrame(animate);
+        }
+        requestAnimationFrame(animate);
+    </script>
+</body>
+
+</html>

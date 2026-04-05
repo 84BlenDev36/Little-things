@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Little Things</title>
+    <link rel="icon" type="image/x-icon" href="Favicon.jpg">
+    <link rel="stylesheet" href="style.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;700;800;900&display=swap" rel="stylesheet">
+</head>
+
+<body>
+    <div class="custom-cursor"></div>
+
+    <!-- Top Navigation -->
+    <nav class="navbar">
+        <a href="about.html" class="nav-item">About</a>
+        <a href="faq.html" class="nav-item">FAQ</a>
+        <div class="dropdown">
+            <a href="#" class="nav-item">What's New</a>
+            <div class="dropdown-content">
+                <a href="Sand/index.html">Sand <span class="new-tag">★</span></a>
+                <a href="Hovercraft/Hovercraft.html">Hovercraft</a>
+                <a href="Snake/index.html">Snake</a>
+                <a href="#" style="opacity: 0.5;">More coming soon...</a>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Lava Lamp Background -->
+    <div class="lava-lamp">
+        <div class="blob"></div>
+        <div class="blob"></div>
+        <div class="blob"></div>
+        <div class="blob"></div>
+        <div class="blob"></div>
+    </div>
+
+    <!-- Gooey Filter -->
+    <svg style="display: none;">
+        <defs>
+            <filter id="goo">
+                <feGaussianBlur in="SourceGraphic" stdDeviation="30" result="blur" />
+                <feColorMatrix in="blur" mode="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 25 -12"
+                    result="goo" />
+            </filter>
+        </defs>
+    </svg>
+
+    <header class="header">
+        <h1>LITTLE THIN<span>G</span>S</h1>
+    </header>
+
+    <main class="cabinet-container">
+        <!-- Hovercraft Game Card -->
+        <div class="folder" onclick="window.open('Hovercraft/Hovercraft.html', '_self')"
+            style="left: calc(50% - 220px); z-index: 10;">
+            <div class="folder-tab">ARCADE</div>
+            <div class="folder-label">Hovercraft</div>
+            <div class="folder-content">
+                <img src="Images/Hovercraft_Preview.png" alt="Hovercraft Game Preview" draggable="false"
+                    onerror="this.src='Hovercraft_Preview.png'">
+            </div>
+        </div>
+
+        <!-- Snake Game Card -->
+        <div class="folder" onclick="window.open('Snake/index.html', '_self')"
+            style="left: calc(50% - 100px); z-index: 11;">
+            <div class="folder-tab">CLASSIC</div>
+            <div class="folder-label">Snake</div>
+            <div class="folder-content">
+                <img src="Images/Snake_Preview.png" alt="Snake Game Preview" draggable="false"
+                    onerror="this.src='Snake_Preview.png'">
+            </div>
+        </div>
+
+        <!-- Sand Game Card -->
+        <div class="folder" onclick="window.open('Sand/index.html', '_self')"
+            style="left: calc(50% + 20px); z-index: 12;">
+            <div class="folder-tab">SIMULATION</div>
+            <div class="folder-label">Sand</div>
+            <div class="folder-content">
+                <img src="Images/Sand_Preview.png" alt="Sand Game Preview" draggable="false"
+                    onerror="this.src='Sand_Preview.png'">
+            </div>
+        </div>
+    </main>
+
+    <!-- Glass shelf -->
+    <div class="shelf"></div>
+
+    <script>
+        const blobs = document.querySelectorAll('.blob');
+        const cursor = document.querySelector('.custom-cursor');
+        let mouseX = 0, mouseY = 0, currentX = 0, currentY = 0;
+        let isMouseDown = false;
+
+        let accumulatedTime = 0;
+        let lastTimestamp = performance.now();
+
+        const flipSound = new Audio('Audio/Flip.mp3');
+        const clickSound = new Audio('Audio/Click.mp3');
+        flipSound.volume = 0.4;
+        clickSound.volume = 0.5;
+
+        // Prevent Context Menu (Right Click)
+        window.addEventListener('contextmenu', (e) => e.preventDefault());
+
+        // Audio for folders
+        document.querySelectorAll('.folder').forEach(folder => {
+            folder.addEventListener('mouseenter', () => {
+                flipSound.currentTime = 0;
+                flipSound.play().catch(() => { });
+            });
+        });
+
+        window.addEventListener('mousemove', (e) => {
+            mouseX = e.clientX;
+            mouseY = e.clientY;
+        });
+
+        window.addEventListener('mousedown', () => {
+            isMouseDown = true;
+            clickSound.currentTime = 0;
+            clickSound.play().catch(() => { });
+        });
+        window.addEventListener('mouseup', () => { isMouseDown = false; });
+
+        function animate(now) {
+            const dt = now - lastTimestamp;
+            lastTimestamp = now;
+
+            currentX += (mouseX - currentX) * 0.15;
+            currentY += (mouseY - currentY) * 0.15;
+            cursor.style.left = `${currentX}px`;
+            cursor.style.top = `${currentY}px`;
+
+            const glowStrength = isMouseDown ? 2.5 : 1;
+            document.documentElement.style.setProperty('--blob-glow', glowStrength);
+
+            accumulatedTime += dt * (isMouseDown ? 4 : 1) * 0.0005;
+
+            blobs.forEach((blob, index) => {
+                const shift = index * 1.5;
+                const time = accumulatedTime * (1 + index * 0.2);
+                const floatX = Math.sin(time + shift) * (150 + index * 20);
+                const floatY = Math.cos(time * 0.8 + shift) * (150 + index * 20);
+                const mouseOffX = (mouseX - window.innerWidth / 2);
+                const mouseOffY = (mouseY - window.innerHeight / 2);
+                const factor = (index + 1) * 0.15;
+                const tx = (mouseOffX * factor) + floatX;
+                const ty = (mouseOffY * factor) + floatY;
+                blob.style.setProperty('--tx', `${tx}px`);
+                blob.style.setProperty('--ty', `${ty}px`);
+            });
+
+            requestAnimationFrame(animate);
+        }
+        requestAnimationFrame(animate);
+    </script>
+</body>
+
+</html>

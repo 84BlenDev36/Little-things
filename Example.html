@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Square Filing Cabinet Layout</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .cabinet-container {
+            position: relative;
+            height: 500px;
+            display: flex;
+            justify-content: center;
+            align-items: flex-end;
+            padding-bottom: 20px;
+            overflow: hidden;
+            background: #e2e8f0;
+            border-radius: 1.5rem;
+            box-shadow: inset 0 4px 12px rgba(0, 0, 0, 0.1);
+        }
+
+
+        .folder {
+            position: absolute;
+            width: 300px;
+            height: 300px;
+            background: #fff;
+            border-radius: 8px;
+            box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.1);
+            transition: transform 0.6s cubic-bezier(0.2, 1, 0.3, 1);
+            border: 1px solid #cbd5e1;
+            display: flex;
+            flex-direction: column;
+            cursor: pointer;
+
+            transform: translateY(250px);
+        }
+
+
+        .folder-tab {
+            height: 30px;
+            width: 80px;
+            background: inherit;
+            position: absolute;
+            top: -29px;
+            left: 15px;
+            border-radius: 8px 8px 0 0;
+            border: 1px solid #cbd5e1;
+            border-bottom: none;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.6rem;
+            font-weight: 800;
+            color: #64748b;
+            text-transform: uppercase;
+        }
+
+        .folder-label {
+            height: 50px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            color: #1e293b;
+            border-bottom: 1px solid #f1f5f9;
+            flex-shrink: 0;
+            background: rgba(0, 0, 0, 0.02);
+        }
+
+        /* The Image inside */
+        .folder-content {
+            flex: 1;
+            padding: 15px;
+            opacity: 0;
+            transition: opacity 0.4s ease;
+            overflow: hidden;
+        }
+
+        .folder-content img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            border-radius: 4px;
+        }
+
+        /* Reveal Logic: Layer Priority Preserved */
+        /* Note: No z-index changes here to keep them in their original layers */
+        .folder:hover .folder-content {
+            opacity: 1;
+        }
+
+        /* Fixed horizontal offsets and specific Layering (z-index) */
+        .f1 {
+            left: calc(50% - 220px);
+            z-index: 10;
+            background-color: #fafaf9;
+        }
+
+        .f2 {
+            left: calc(50% - 150px);
+            z-index: 20;
+            background-color: #f8fafc;
+        }
+
+        .f3 {
+            left: calc(50% - 80px);
+            z-index: 30;
+            background-color: #fdfcfb;
+        }
+
+        .f4 {
+            left: calc(50% - 10px);
+            z-index: 40;
+            background-color: #f9fafb;
+        }
+
+        /* Hover state: Only moves Y, respects Z-layering */
+        .folder:hover {
+            transform: translateY(20px) !important;
+        }
+    </style>
+</head>
+
+<body class="bg-slate-50 text-slate-800 p-8">
+
+    <div class="max-w-4xl mx-auto">
+        <header class="text-center mb-12">
+            <h1 class="text-3xl font-bold text-slate-900">Layer-Stable Filing Cabinet</h1>
+            <p class="text-slate-500">Folders now stay in their assigned layers when pulled up.</p>
+        </header>
+
+        <div class="cabinet-container shadow-2xl">
+            <!-- Folder 1 (Back) -->
+            <div class="folder f1">
+                <div class="folder-tab">2024</div>
+                <div class="folder-label">Nature Portfolio</div>
+                <div class="folder-content">
+                    <img src="https://picsum.photos/400/400?random=201" alt="Nature">
+                </div>
+            </div>
+
+            <!-- Folder 2 -->
+            <div class="folder f2">
+                <div class="folder-tab">WORK</div>
+                <div class="folder-label">UI Components</div>
+                <div class="folder-content">
+                    <img src="https://picsum.photos/400/400?random=202" alt="UI">
+                </div>
+            </div>
+
+            <!-- Folder 3 -->
+            <div class="folder f3">
+                <div class="folder-tab">IMG</div>
+                <div class="folder-label">Architecture</div>
+                <div class="folder-content">
+                    <img src="https://picsum.photos/400/400?random=203" alt="Arch">
+                </div>
+            </div>
+
+            <!-- Folder 4 (Front) -->
+            <div class="folder f4">
+                <div class="folder-tab">RAW</div>
+                <div class="folder-label">Street Photos</div>
+                <div class="folder-content">
+                    <img src="https://picsum.photos/400/400?random=204" alt="Street">
+                </div>
+            </div>
+        </div>
+
+        <footer class="mt-12 text-center text-slate-400 text-sm">
+            Each folder maintains its physical depth. Hover over the back folders to see them peek from behind.
+        </footer>
+    </div>
+
+</body>
+
+</html>

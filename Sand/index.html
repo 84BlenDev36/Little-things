@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sand - Little Things</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;700;800;900&display=swap" rel="stylesheet">
+</head>
+
+<body>
+    <div class="custom-cursor"></div>
+
+    <div class="game-container">
+        <div class="canvas-wrapper">
+            <canvas id="sandCanvas"></canvas>
+        </div>
+
+        <div class="controls">
+            <div class="control-group">
+                <label>Element</label>
+                <div class="element-picker">
+                    <button id="sandBtn" class="elegant-btn active" data-type="1">Sand</button>
+                    <button id="waterBtn" class="elegant-btn" data-type="2">Water</button>
+                    <button id="wallBtn" class="elegant-btn" data-type="3">Solid</button>
+                </div>
+            </div>
+
+            <div class="control-group">
+                <label>Color</label>
+                <div class="color-picker-container">
+                    <input type="color" id="sandColor" value="#ffeb3b">
+                    <button id="colorBtn" class="elegant-btn">Pick Color</button>
+                    <button id="eraserBtn" class="elegant-btn">Eraser</button>
+                </div>
+            </div>
+
+            <div class="control-group">
+                <label>Brush <span id="brushSizeVal">5</span></label>
+                <input type="range" id="brushSize" min="1" max="25" value="5">
+            </div>
+
+            <div class="control-group">
+                <label>Pixels <span id="pixelSizeVal">4</span></label>
+                <input type="range" id="pixelSize" min="1" max="10" value="4">
+            </div>
+
+            <div class="control-group">
+                <button id="clearBtn" class="elegant-btn danger">Reset</button>
+            </div>
+        </div>
+
+        <!-- Custom Color Picker Overlay -->
+        <div id="colorPickerOverlay" class="overlay">
+            <div class="color-modal">
+                <h3>Select Color</h3>
+                <div class="color-grid">
+                    <!-- Dynamic colors -->
+                </div>
+                <div class="custom-input-wrap">
+                    <label>Or custom hex:</label>
+                    <input type="text" id="hexInput" placeholder="#ffffff">
+                </div>
+                <button id="closePicker" class="elegant-btn">Close</button>
+            </div>
+        </div>
+
+    </div>
+
+    <a href="../index.html" class="back-btn">← Back</a>
+
+    <script src="script.js"></script>
+</body>
+
+</html>

@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>About | Little Things</title>
+    <link rel="icon" type="image/x-icon" href="Favicon.jpg">
+    <link rel="stylesheet" href="style.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;700;800;900&display=swap" rel="stylesheet">
+    <style>
+        .content-container {
+            max-width: 700px;
+            width: 100%;
+            margin: 12rem auto 2rem auto;
+            text-align: center;
+            position: relative;
+            z-index: 10;
+        }
+
+        .paragraph {
+            background: var(--card-bg);
+            backdrop-filter: blur(25px);
+            border-radius: 20px;
+            padding: 40px;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            line-height: 1.8;
+            color: var(--text-muted);
+            font-size: 1.1rem;
+            text-align: left;
+        }
+
+        .paragraph b {
+            color: var(--accent-color);
+            font-weight: 800;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="custom-cursor"></div>
+
+    <nav class="navbar">
+        <a href="index.html" class="nav-item">Home</a>
+        <a href="about.html" class="nav-item active">About</a>
+        <a href="faq.html" class="nav-item">FAQ</a>
+        <div class="dropdown">
+            <a href="#" class="nav-item">What's New</a>
+            <div class="dropdown-content">
+                <a href="Hovercraft/Hovercraft.html">Hovercraft <span class="new-tag">★</span></a>
+                <a href="#" style="opacity: 0.5;">More coming soon...</a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="lava-lamp">
+        <div class="blob"></div>
+        <div class="blob"></div>
+    </div>
+
+    <!-- Gooey Filter -->
+    <svg style="display: none;">
+        <defs>
+            <filter id="goo">
+                <feGaussianBlur in="SourceGraphic" stdDeviation="30" result="blur" />
+                <feColorMatrix in="blur" mode="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 25 -12"
+                    result="goo" />
+            </filter>
+        </defs>
+    </svg>
+
+    <div class="content-container">
+        <h1 style="margin-bottom: 30px; font-weight: 900; letter-spacing: -0.05em; color: var(--text-color);">ABOUT</h1>
+        <div class="paragraph">
+            <b>Hovercraft</b> is a high-speed arcade game built with cutting-edge web technologies like the <b>Web Audio
+                API</b> and <b>HTML5 Canvas</b>. In this game, you pilot a sleek, futuristic vessel through a neon-lit
+            environment, dodging obstacles and pushing the limits of speed and agility. Designed to be <b>immersive,
+                fast-paced, and minimalist</b>, Hovercraft is the first major release on the <b>Little Things</b>
+            platform. It combines synthwave aesthetics with tactile controls to offer an arcade experience that feels
+            both nostalgic and modern.
+        </div>
+    </div>
+
+    <footer class="footer" style="padding-bottom: 40px; text-align: center;">
+        <p style="color: var(--text-muted); font-size: 0.8rem; opacity: 0.5;">© 2026 Little Things. All rights reserved.
+        </p>
+    </footer>
+
+    <script>
+        const blobs = document.querySelectorAll('.blob');
+        const cursor = document.querySelector('.custom-cursor');
+        let mouseX = 0, mouseY = 0, currentX = 0, currentY = 0;
+        let lastTimestamp = performance.now();
+        let accumulatedTime = 0;
+
+        const flipSound = new Audio('Audio/Flip.mp3');
+        const clickSound = new Audio('Audio/Click.mp3');
+        flipSound.volume = 0.4;
+        clickSound.volume = 0.5;
+
+        window.addEventListener('contextmenu', (e) => e.preventDefault());
+
+        // Audio for content card
+        document.querySelectorAll('.paragraph').forEach(card => {
+            card.addEventListener('mouseenter', () => {
+                flipSound.currentTime = 0;
+                flipSound.play().catch(() => { });
+            });
+        });
+
+        window.addEventListener('mousemove', (e) => { mouseX = e.clientX; mouseY = e.clientY; });
+        window.addEventListener('mousedown', () => {
+            clickSound.currentTime = 0;
+            clickSound.play().catch(() => { });
+        });
+
+        function animate(now) {
+            const dt = now - lastTimestamp;
+            lastTimestamp = now;
+            currentX += (mouseX - currentX) * 0.15;
+            currentY += (mouseY - currentY) * 0.15;
+            cursor.style.left = `${currentX}px`;
+            cursor.style.top = `${currentY}px`;
+            accumulatedTime += dt * 0.0005;
+            blobs.forEach((blob, index) => {
+                const shift = index * 1.5;
+                const time = accumulatedTime * (1 + index * 0.2);
+                const floatX = Math.sin(time + shift) * 100;
+                const floatY = Math.cos(time * 0.8 + shift) * 100;
+                const mouseOffX = (mouseX - window.innerWidth / 2) * 0.1;
+                const mouseOffY = (mouseY - window.innerHeight / 2) * 0.1;
+                blob.style.setProperty('--tx', `${mouseOffX + floatX}px`);
+                blob.style.setProperty('--ty', `${mouseOffY + floatY}px`);
+            });
+            requestAnimationFrame(animate);
+        }
+        requestAnimationFrame(animate);
+    </script>
+</body>
+
+</html>
